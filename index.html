@@ -908,6 +908,73 @@ function showGameComposition() {
   } catch (e) { showError(e); }
 }
 
+// Tabella "Con gli altri giocatori" nello Storico giocatore (solo Discord Live, tramite le viste filtrate).
+// Stessa fazione = le condizioni di vittoria FINALI hanno almeno una fazione in comune.
+// Villaggio e Mistici contano come alleati se in partita non c'è un ruolo dell'Inquisizione;
+// Giulietta e Romeo contano come la stessa fazione.
+function otherPlayersTableHtml(nick) {
+  const data = execToObjects(`
+    SELECT a.play AS play, a.nick AS nick, a.ruolo AS ruolo, r.fazione AS base,
+           COALESCE(fo.fazione_finale, r.fazione, '') AS finale, gw.win_ruoli AS win_ruoli
+    FROM assignments a
+    LEFT JOIN roles r ON r.ruolo = a.ruolo
+    LEFT JOIN fazione_overrides fo ON fo.play = a.play AND fo.nick = a.nick
+    LEFT JOIN game_wins gw ON gw.play = a.play
+    WHERE a.ruolo != 'MASTER'
+      AND a.play IN (SELECT play FROM assignments WHERE nick = ? AND ruolo != 'MASTER')
+  `, [nick]);
+
+  const byPlay = {};
+  for (const row of data) (byPlay[row.play] = byPlay[row.play] || []).push(row);
+
+  const stats = {};
+  for (const players of Object.values(byPlay)) {
+    const me = players.find(p => p.nick === nick);
+    if (!me) continue;
+    const hasInquisizione = players.some(p => p.base === 'Inquisizione');
+    const factions = p => new Set(p.finale.split(',').map(t => t.trim()).filter(Boolean).map(t => {
+      if (t === 'Romeo' || t === 'Giulietta') return 'Amanti';
+      if (t === 'Mistici' && !hasInquisizione) return 'Villaggio';
+      return t;
+    }));
+    const won = p => (p.win_ruoli || '').split(',').map(t => t.trim()).includes(p.ruolo);
+    const mine = factions(me);
+    const iWon = won(me);
+
+    for (const other of players) {
+      if (other.nick === nick) continue;
+      const s = stats[other.nick] = stats[other.nick] ||
+        { insieme: 0, stessa: 0, vinteInsieme: 0, perseInsieme: 0, diverse: 0, vinteContro: 0, perseContro: 0 };
+      s.insieme += 1;
+      if ([...factions(other)].some(f => mine.has(f))) {
+        s.stessa += 1;
+        if (iWon && won(other)) s.vinteInsieme += 1;
+        if (!iWon && !won(other)) s.perseInsieme += 1;
+      } else {
+        s.diverse += 1;
+        if (iWon) s.vinteContro += 1; else s.perseContro += 1;
+      }
+    }
+  }
+
+  const rows = Object.entries(stats)
+    .map(([n, s]) => ({ label: playerLabel(n), ...s }))
+    .sort((a, b) => b.insieme - a.insieme || a.label.localeCompare(b.label));
+  if (rows.length === 0) return '';
+
+  const pct = (num, den) => den > 0 ? `${(num / den * 100).toFixed(1)}%` : '—';
+  const headers = ['Altro giocatore', 'Winning Buddies %', 'Worst Enemies %', 'Partite insieme', 'Stessa fazione',
+                   'Vinte insieme', 'Perse insieme', 'Fazioni diverse', 'Vinte in fazioni diverse', 'Perse in fazioni diverse'];
+  let h = `<div class="note-box"><b>Con gli altri giocatori</b> (solo Discord Live). <b>Winning Buddies</b> = vinte insieme / partite nella stessa fazione. <b>Worst Enemies</b> = partite perse in fazioni diverse / tutte le partite in fazioni diverse. "Vinte" e "Perse in fazioni diverse" si riferiscono al giocatore di questo storico. "Stessa fazione" = almeno una condizione di vittoria finale in comune (Villaggio e Mistici insieme se non c'è l'Inquisizione; Giulietta con il suo Romeo).</div>`;
+  h += '<div class="table-scroll"><table><thead><tr>' + headers.map(x => `<th>${x}</th>`).join('') + '</tr></thead><tbody>';
+  for (const r of rows) {
+    const cells = [escapeHtml(r.label), pct(r.vinteInsieme, r.stessa), pct(r.perseContro, r.diverse), r.insieme, r.stessa,
+                   r.vinteInsieme, r.perseInsieme, r.diverse, r.vinteContro, r.perseContro];
+    h += '<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
+  }
+  return h + '</tbody></table></div>';
+}
+
 function showPlayerHistory() {
   const nick = document.getElementById('playerSelect').value;
   if (!nick) return;
@@ -1090,6 +1157,7 @@ function showPlayerHistory() {
       ${underdogChartHtml}
       ${streakHtml}
       ${compagniHtml}
+      ${otherPlayersTableHtml(nick)}
       <div class="note-box"><b>Condizioni di Vittoria Implose:</b> raggruppa le condizioni esplose in 5 macro-categorie (Umani, Ombre, Aiutanti, Amanti, Afazione), sommando Giocate/Vinte dei membri di ciascun gruppo. Nessuna sovrapposizione tra i gruppi.</div>
       ${implodedHtml}
       <div class="note-box"><b>Nota:</b> Becchino, avendo una condizione di vittoria variabile, è escluso dai raggruppamenti e compare solo nella tabella Esplose. Il Fanatico invece eredita a fine partita la condizione di vittoria del ruolo di cui è fanatico, quindi rientra normalmente nel gruppo corrispondente.</div>

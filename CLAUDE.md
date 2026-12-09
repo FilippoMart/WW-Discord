@@ -109,3 +109,7 @@ The first push from a fresh environment may need an interactive browser popup fo
 ## Player labels (display)
 
 Every place that shows a player must use `playerLabel(nick)` (defined in `index.html`): `nome (alias)` if the player has an alias, else `nome (nick)`. Same as the Storico giocatore dropdown. Never build `nome (nick)` by hand in a new stat/table.
+
+## Storico giocatore: tabella "Con gli altri giocatori"
+
+`otherPlayersTableHtml(nick)` (Discord Live only). Same faction = the two players' FINAL win conditions share at least one token, with Villaggio = Mistici when no pure-Inquisizione role is in the game, and Giulietta = Romeo. Winning Buddies % = won together / same-faction games. Worst Enemies % = games the selected player lost against them / different-faction games. Rows sorted by games played together.
