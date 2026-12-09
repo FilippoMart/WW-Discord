@@ -112,4 +112,4 @@ Every place that shows a player must use `playerLabel(nick)` (defined in `index.
 
 ## Storico giocatore: tabella "Con gli altri giocatori"
 
-`otherPlayersTableHtml(nick)` (Discord Live only). Same faction = the two players' FINAL win conditions share at least one token, with Villaggio = Mistici when no pure-Inquisizione role is in the game, and Giulietta = Romeo. Winning Buddies % = won together / same-faction games. Worst Enemies % = games the selected player lost against them / different-faction games. Rows sorted by games played together.
+`otherPlayersTableHtml(nick)` (Discord Live only). Same faction = the two players' FINAL win conditions share at least one token, with Villaggio = Mistici when no pure-Inquisizione role is in the game, and Giulietta = Romeo. Winning Buddies = Wilson lower bound of (won together / same-faction games). Worst Enemies = Wilson lower bound of (games the selected player lost against them / different-faction games). Default sort by Winning Buddies; clicking either of the two headers re-sorts (standard Wilson tiebreak, empty rows last).

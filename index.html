@@ -908,6 +908,24 @@ function showGameComposition() {
   } catch (e) { showError(e); }
 }
 
+// Ordine Wilson: punteggio decrescente, poi numeratore decrescente, poi denominatore crescente.
+function compareWilson(a, b) {
+  return b[0] - a[0] || b[1] - a[1] || a[2] - b[2];
+}
+
+function sortOtherPlayers(th) {
+  const key = th.dataset.sort;
+  const other = key === 'wb' ? 'we' : 'wb';
+  const tbody = th.closest('table').querySelector('tbody');
+  const val = (tr, k) => tr.dataset[k].split(',').map(Number);
+  [...tbody.rows]
+    .sort((a, b) => compareWilson(val(a, key), val(b, key)) || compareWilson(val(a, other), val(b, other))
+                    || a.cells[0].textContent.localeCompare(b.cells[0].textContent))
+    .forEach(tr => tbody.appendChild(tr));
+  th.parentElement.querySelectorAll('th[data-sort] .sort-mark').forEach(m => { m.textContent = '↕'; });
+  th.querySelector('.sort-mark').textContent = '▼';
+}
+
 // Tabella "Con gli altri giocatori" nello Storico giocatore (solo Discord Live, tramite le viste filtrate).
 // Stessa fazione = le condizioni di vittoria FINALI hanno almeno una fazione in comune.
 // Villaggio e Mistici contano come alleati se in partita non c'è un ruolo dell'Inquisizione;
@@ -957,20 +975,29 @@ function otherPlayersTableHtml(nick) {
     }
   }
 
+  // Winning Buddies e Worst Enemies sono Wilson score (limite inferiore); senza partite valgono -1 e vanno in fondo.
+  const score = (num, den) => den > 0 ? wilsonLowerBound(num, den) : -1;
   const rows = Object.entries(stats)
-    .map(([n, s]) => ({ label: playerLabel(n), ...s }))
-    .sort((a, b) => b.insieme - a.insieme || a.label.localeCompare(b.label));
+    .map(([n, s]) => ({
+      label: playerLabel(n), ...s,
+      wb: [score(s.vinteInsieme, s.stessa), s.vinteInsieme, s.stessa],
+      we: [score(s.perseContro, s.diverse), s.perseContro, s.diverse]
+    }))
+    .sort((a, b) => compareWilson(a.wb, b.wb) || compareWilson(a.we, b.we) || a.label.localeCompare(b.label));
   if (rows.length === 0) return '';
 
-  const pct = (num, den) => den > 0 ? `${(num / den * 100).toFixed(1)}%` : '—';
-  const headers = ['Altro giocatore', 'Winning Buddies %', 'Worst Enemies %', 'Partite insieme', 'Stessa fazione',
+  const cell = ([sc, num, den]) => den > 0 ? `${sc.toFixed(3)} (${num}/${den})` : '—';
+  const headers = ['Altro giocatore', 'Winning Buddies', 'Worst Enemies', 'Partite insieme', 'Stessa fazione',
                    'Vinte insieme', 'Perse insieme', 'Fazioni diverse', 'Vinte in fazioni diverse', 'Perse in fazioni diverse'];
-  let h = `<div class="note-box"><b>Con gli altri giocatori</b> (solo Discord Live). <b>Winning Buddies</b> = vinte insieme / partite nella stessa fazione. <b>Worst Enemies</b> = partite perse in fazioni diverse / tutte le partite in fazioni diverse. "Vinte" e "Perse in fazioni diverse" si riferiscono al giocatore di questo storico. "Stessa fazione" = almeno una condizione di vittoria finale in comune (Villaggio e Mistici insieme se non c'è l'Inquisizione; Giulietta con il suo Romeo).</div>`;
-  h += '<div class="table-scroll"><table><thead><tr>' + headers.map(x => `<th>${x}</th>`).join('') + '</tr></thead><tbody>';
+  let h = `<div class="note-box"><b>Con gli altri giocatori</b> (solo Discord Live). <b>Winning Buddies</b> = vinte insieme / partite nella stessa fazione. <b>Worst Enemies</b> = partite perse in fazioni diverse / tutte le partite in fazioni diverse. Entrambe sono corrette con il Wilson score (tra parentesi il conteggio grezzo), così poche partite pesano meno di tante. Clicca sull'intestazione di una delle due per ordinare la tabella. "Vinte" e "Perse in fazioni diverse" si riferiscono al giocatore di questo storico. "Stessa fazione" = almeno una condizione di vittoria finale in comune (Villaggio e Mistici insieme se non c'è l'Inquisizione; Giulietta con il suo Romeo).</div>`;
+  const sortKeys = { 1: 'wb', 2: 'we' };
+  h += '<div class="table-scroll"><table><thead><tr>' + headers.map((x, i) => sortKeys[i]
+    ? `<th data-sort="${sortKeys[i]}" style="cursor:pointer" title="Ordina per questa colonna" onclick="sortOtherPlayers(this)">${x} <span class="sort-mark">${i === 1 ? '▼' : '↕'}</span></th>`
+    : `<th>${x}</th>`).join('') + '</tr></thead><tbody>';
   for (const r of rows) {
-    const cells = [escapeHtml(r.label), pct(r.vinteInsieme, r.stessa), pct(r.perseContro, r.diverse), r.insieme, r.stessa,
+    const cells = [escapeHtml(r.label), cell(r.wb), cell(r.we), r.insieme, r.stessa,
                    r.vinteInsieme, r.perseInsieme, r.diverse, r.vinteContro, r.perseContro];
-    h += '<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
+    h += `<tr data-wb="${r.wb.join(',')}" data-we="${r.we.join(',')}">` + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
   }
   return h + '</tbody></table></div>';
 }
