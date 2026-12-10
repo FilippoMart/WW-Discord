@@ -27,7 +27,7 @@ Static, client-side stats website for Filippo's Discord-run Werewolf ("Lupus in 
   - `assignments(play, nick, ruolo)` — one row per player per game (plus a `ruolo = 'MASTER'` row identifying that game's moderator, excluded from all stats via `WHERE ruolo != 'MASTER'`).
   - `game_wins(play PK, win, win_ruoli)` — `win` is the free-text winning fazione(s) for that game (e.g. `"Villaggio, Mistici"`, `"Capobranco"`); `win_ruoli` is the comma list of specific role **names** credited with the win that game.
   - `game_notes(play PK, notes)` — free text, e.g. "Angelo di X, Giulietta di Y", vampirization events, Monaco's checks. This is the raw material `fazione_overrides` gets derived from.
-  - `game_ruoli_possibili(play PK, ruoli_possibili)` — the ruleset/role-pool description for that game. Default when unspecified: **"2 lune NO Giullare SÌ Capobranco Maledetto, Fanatico, Giullare Modificato"** (standard since 2026-11-26).
+  - `game_ruoli_possibili(play PK, ruoli_possibili)` — the ruleset/role-pool description for that game. Default when unspecified: **"2 lune SÌ Capobranco Maledetto, Fanatico, Giullare Modificato"** (standard since 2026-11-26).
   - `fazione_overrides(play, nick, fazione_finale)` — see "Condizioni Vittoria Finale" below.
 
 ## Discord Live filtering (important — affects every stats query)
@@ -87,7 +87,7 @@ Becchino is excluded from all groups (variable condition, no override rule). Fan
 
 ## Ruoli Possibili formatting convention
 
-Items within a clause are comma-separated, with no comma right before the "NO"/"SÌ" keyword. "NO" and "SÌ" are always uppercase and every item is capitalized (Amanti, Faida, Inquisizione, Megera). "faida lupi" is written as just "Faida". Items after NO: **Giullare always first** if present, then the rest alphabetically. Items after SÌ: purely alphabetical. Only one NO clause and one SÌ clause, merging repeats. Example: `"2 lune NO Giullare, Vampiri SÌ Faida, Fanatico"`. Default when unspecified: `"2 lune NO Giullare SÌ Capobranco Maledetto, Fanatico, Giullare Modificato"`.
+Items within a clause are comma-separated, with no comma right before the "NO"/"SÌ" keyword. "NO" and "SÌ" are always uppercase and every item is capitalized (Amanti, Faida, Inquisizione, Megera). "faida lupi" is written as just "Faida". Items after NO: **Giullare always first** if present, then the rest alphabetically. Items after SÌ: purely alphabetical. Only one NO clause and one SÌ clause, merging repeats. Example: `"2 lune NO Giullare, Vampiri SÌ Faida, Fanatico"`. Default when unspecified: `"2 lune SÌ Capobranco Maledetto, Fanatico, Giullare Modificato"`.
 
 ## Testing changes locally
 
@@ -113,3 +113,5 @@ Every place that shows a player must use `playerLabel(nick)` (defined in `index.
 ## Storico giocatore: tabella "Con gli altri giocatori"
 
 `otherPlayersTableHtml(nick)` (Discord Live only). Same faction = the two players' FINAL win conditions share at least one token, with Villaggio = Mistici when no pure-Inquisizione role is in the game, and Giulietta = Romeo. Winning Buddies = Wilson lower bound of (won together / same-faction games). Worst Enemies = Wilson lower bound of (games the selected player lost against them / different-faction games). Default sort by Winning Buddies; clicking either of the two headers re-sorts (standard Wilson tiebreak, empty rows last).
+
+Role pool rule (user, 2026-12): when "Giullare Modificato" is in the SÌ clause, "NO Giullare" is implicit and must be left out (keep any other NO items).
